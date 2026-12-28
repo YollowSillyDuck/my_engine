@@ -1,0 +1,18 @@
+# 构建目录
+build/
+build_*/
+cmake-build-*/
+
+# 编译产物
+*.exe
+*.pdb
+*.lib
+*.dll
+*.o
+*.obj
+*.a
+
+# 编辑器 / 工具
+.vs/
+.vscode/
+*.user
