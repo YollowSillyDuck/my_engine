@@ -10,6 +10,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 add_library(mye STATIC
     src/ecs/world.cpp
     src/scene/scene.cpp
+    src/engine/engine.cpp
 )
 
 target_include_directories(mye PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
@@ -27,6 +28,8 @@ add_executable(mye_tests
     tests/test_main.cpp
     tests/test_ecs.cpp
     tests/test_scene.cpp
+    tests/test_engine.cpp
+    tests/test_extras.cpp
 )
 target_link_libraries(mye_tests PRIVATE mye)
 
@@ -48,4 +51,16 @@ if(MSVC)
     target_compile_options(mye_quickstart PRIVATE /W4 /utf-8)
 else()
     target_compile_options(mye_quickstart PRIVATE -Wall -Wextra)
+endif()
+
+# ---- 可运行示例：固定时间步主循环 + System 调度 ----
+add_executable(mye_demo
+    examples/demo.cpp
+)
+target_link_libraries(mye_demo PRIVATE mye)
+
+if(MSVC)
+    target_compile_options(mye_demo PRIVATE /W4 /utf-8)
+else()
+    target_compile_options(mye_demo PRIVATE -Wall -Wextra)
 endif()
