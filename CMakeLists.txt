@@ -9,6 +9,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 # ---- 核心库：纯标准库实现的 ECS 内核，不依赖 Piccolo、不依赖任何第三方库 ----
 add_library(mye STATIC
     src/ecs/world.cpp
+    src/scene/scene.cpp
 )
 
 target_include_directories(mye PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
@@ -23,7 +24,9 @@ endif()
 enable_testing()
 
 add_executable(mye_tests
+    tests/test_main.cpp
     tests/test_ecs.cpp
+    tests/test_scene.cpp
 )
 target_link_libraries(mye_tests PRIVATE mye)
 

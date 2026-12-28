@@ -1,14 +1,15 @@
-// mye quickstart：用组件拼装不同种类的对象，并让它们逐帧运动。
+// mye quickstart：用 GameObject + Prefab 拼装不同种类的对象，并让它们逐帧运动。
 //
 // 拼装组合：
 //   player = Position + Velocity + Health
-//   bullet = Position + Velocity
+//   bullet = Position + Velocity           （由 Prefab 批量实例化）
 //   pickup = Position + Health
 //
-// 每帧 MovementSystem 只处理同时拥有 Position + Velocity 的实体，
+// 每帧 MovementSystem 只处理同时拥有 Position + Velocity 的 GameObject，
 // 没有 Velocity 的 pickup 自动被跳过 —— 这就是 ECS "按组件组合筛选" 的核心。
 #include "ecs/command_buffer.h"
-#include "ecs/world.h"
+#include "scene/prefab.h"
+#include "scene/scene.h"
 
 #include <cstdio>
 
@@ -31,56 +32,59 @@ struct Health
 
 int main()
 {
-    mye::World world;
+    mye::Scene scene;
 
-    // --- 拼装三种不同的对象（目前统一用 Entity 表示，M4 之后会包一层 GameObject 句柄） ---
-    mye::EntityId player = world.createEntity();
-    world.add<Position>(player, Position{ 0.f, 0.f });
-    world.add<Velocity>(player, Velocity{ 1.f, 0.f });
-    world.add<Health>(player, Health{ 100 });
+    // --- 链式拼装：player ---
+    mye::GameObject player = scene.createGameObject();
+    player.add(Position{ 0.f, 0.f }).add(Velocity{ 1.f, 0.f }).add(Health{ 100 });
 
-    mye::EntityId bullet = world.createEntity();
-    world.add<Position>(bullet, Position{ 3.f, 0.f });
-    world.add<Velocity>(bullet, Velocity{ 6.f, 0.f });
+    // --- 模板化拼装：用 Prefab 批量生成子弹，每个实例拥有独立的组件副本 ---
+    mye::Prefab bulletPrefab;
+    bulletPrefab.add(Position{ 3.f, 0.f }).add(Velocity{ 6.f, 0.f });
 
-    mye::EntityId pickup = world.createEntity();
-    world.add<Position>(pickup, Position{ 5.f, 3.f });
-    world.add<Health>(pickup, Health{ 25 });
+    mye::GameObject bullet  = bulletPrefab.instantiate(scene);
+    mye::GameObject bullet2 = bulletPrefab.instantiate(scene);
 
-    std::printf("entities: %u, Position=%u Velocity=%u Health=%u\n",
-                world.entityCount(),
-                world.componentCount<Position>(),
-                world.componentCount<Velocity>(),
-                world.componentCount<Health>());
+    // --- 链式拼装：pickup（没有 Velocity，不会被运动系统命中） ---
+    mye::GameObject pickup = scene.createGameObject();
+    pickup.add(Position{ 5.f, 3.f }).add(Health{ 25 });
+
+    std::printf("game objects: %u, Position=%u Velocity=%u Health=%u\n",
+                static_cast<unsigned>(scene.gameObjectCount()),
+                scene.world().componentCount<Position>(),
+                scene.world().componentCount<Velocity>(),
+                scene.world().componentCount<Health>());
 
     const float dt = 0.5f;
     for (int frame = 1; frame <= 3; ++frame)
     {
-        // MovementSystem：只影响同时拥有 Position + Velocity 的实体（player、bullet）
-        world.each<Position, Velocity>([dt](mye::EntityId, Position& p, Velocity& v) {
+        // MovementSystem：只影响同时拥有 Position + Velocity 的 GameObject（player、bullet）
+        scene.each<Position, Velocity>([dt](mye::GameObject, Position& p, Velocity& v) {
             p.x += v.vx * dt;
             p.y += v.vy * dt;
         });
 
-        const Position& pp = world.get<Position>(player);
-        const Position& bp = world.get<Position>(bullet);
-        const Position& kp = world.get<Position>(pickup);
-        std::printf("frame %d: player=(%.1f, %.1f) bullet=(%.1f, %.1f) pickup=(%.1f, %.1f)\n",
-                    frame, pp.x, pp.y, bp.x, bp.y, kp.x, kp.y);
+        const Position& pp = player.get<Position>();
+        const Position& bp = bullet.get<Position>();
+        const Position& b2 = bullet2.get<Position>();
+        const Position& kp = pickup.get<Position>();
+        std::printf("frame %d: player=(%.1f, %.1f) bullet=(%.1f, %.1f) bullet2=(%.1f, %.1f) pickup=(%.1f, %.1f)\n",
+                    frame, pp.x, pp.y, bp.x, bp.y, b2.x, b2.y, kp.x, kp.y);
     }
 
-    // --- 遍历中安全地销毁实体：交给 CommandBuffer 延迟提交 ---
+    // --- 遍历中安全销毁：飞出边界的子弹交给 CommandBuffer 延迟提交 ---
     mye::CommandBuffer cmd;
-    world.each<Position>([&](mye::EntityId e, Position& p) {
+    scene.each<Position>([&](mye::GameObject go, Position& p) {
         if (p.x > 10.f)
         {
-            cmd.destroy(e); // 子弹飞出边界 → 只记录命令，绝不在遍历中直接 destroy
+            cmd.destroy(go.id());
         }
     });
-    cmd.flush(world);
+    cmd.flush(scene.world());
 
-    std::printf("after flush: entities=%u (bullet alive=%s)\n",
-                world.entityCount(),
-                world.isAlive(bullet) ? "yes" : "no");
+    std::printf("after flush: game objects=%u (bullet alive=%s, bullet2 alive=%s)\n",
+                static_cast<unsigned>(scene.gameObjectCount()),
+                bullet.isValid() ? "yes" : "no",
+                bullet2.isValid() ? "yes" : "no");
     return 0;
 }

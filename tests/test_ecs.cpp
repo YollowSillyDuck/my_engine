@@ -444,8 +444,3 @@ MYE_TEST(test_stress_many_entities)
     // ids 里包含 4 的倍数的已销毁句柄，重复销毁无副作用
     MYE_EXPECT(world.entityCount() == 500u); // 新建的 500 个还活着
 }
-
-int main()
-{
-    return mye_test::runAll();
-}
